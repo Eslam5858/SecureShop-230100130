@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SecureShop — Attack Evidence</title>
+<style>
+  :root{
+    --bg:#0e1117; --card:#161b22; --line:#2b3340; --mut:#8b98a9;
+    --txt:#e6edf3; --green:#2ea043; --greenbg:#10351c; --red:#f85149;
+    --amber:#d29922; --accent:#7c6cff; --mono:'JetBrains Mono','Consolas',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:'Segoe UI',system-ui,sans-serif;line-height:1.5;padding:40px 32px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:28px}
+  .brand{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  h1{margin:6px 0 4px;font-size:27px}
+  .sub{color:var(--mut);font-size:14px}
+  .meta{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+  .meta b{color:var(--txt);font-weight:600}
+  .bar{display:flex;gap:10px;margin:22px 0 30px;flex-wrap:wrap}
+  .pill{background:var(--greenbg);border:1px solid var(--green);color:#7ee787;
+    padding:6px 13px;border-radius:999px;font-size:13px;font-weight:600}
+  .pill.g{background:#161b22;border-color:var(--line);color:var(--mut)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px;margin-bottom:14px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .name{font-size:16px;font-weight:700}
+  .cat{font-size:12px;color:var(--mut);margin-top:2px}
+  .badge{background:var(--greenbg);border:1px solid var(--green);color:#7ee787;
+    padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .row{margin-top:12px;font-family:var(--mono);font-size:12.5px}
+  .k{color:var(--mut);display:inline-block;width:74px}
+  .payload{color:var(--amber)}
+  .obs{color:#7ee787}
+  .n{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;
+    background:#21262d;border:1px solid var(--line);border-radius:7px;font-family:var(--mono);
+    font-size:13px;color:var(--mut);margin-right:10px}
+  footer{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;
+    color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Red Team · Attack Evidence</div>
+    <h1>SecureShop — Every Attack Attempted &amp; Blocked</h1>
+    <div class="sub">Proof that each course-taught attack fails against the hardened build.</div>
+    <div class="meta">
+      <span><b>Target:</b> http://127.0.0.1:5000</span>
+      <span><b>Scope:</b> Authorized local test</span>
+      <span><b>Attacks:</b> 11</span>
+      <span><b>Succeeded:</b> 0</span>
+    </div>
+  </header>
+
+  <div class="bar">
+    <span class="pill">11 / 11 BLOCKED</span>
+    <span class="pill g">0 High/Critical succeeded</span>
+    <span class="pill g">Hardened build</span>
+  </div>
+
+  <!-- cards -->
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">1</span>SQL Injection</div>
+    <div class="cat">Injection · product search</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">/products/?q=' OR '1'='1  ·  UNION SELECT … FROM users--</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">No DB error, no user rows leaked — treated as literal search text → "No products found"</span></div>
+    <div class="row"><span class="k">defense</span>SQLAlchemy ORM parameterized queries (app/catalog/routes.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">2</span>Reflected XSS</div>
+    <div class="cat">Cross-Site Scripting · product search</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">/products/?q=&lt;script&gt;alert(1)&lt;/script&gt;</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">Payload HTML-escaped and shown as text; no alert fired</span></div>
+    <div class="row"><span class="k">defense</span>Jinja2 autoescaping + CSP script-src 'self' (app/security.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">3</span>CSRF</div>
+    <div class="cat">Cross-Site Request Forgery · state change</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">POST /cart/add/1 without csrf_token</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">HTTP 400 Bad Request (missing CSRF token)</span></div>
+    <div class="row"><span class="k">defense</span>Flask-WTF CSRFProtect app-wide + SameSite=Lax cookie</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">4</span>Broken Auth via Forgeable Cookie (2FA)</div>
+    <div class="cat">Session Management · admin access</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">inject forged 'session' cookie → GET /admin/</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">HTTP 302 → /auth/login?next=%2Fadmin%2F (pwfp mismatch)</span></div>
+    <div class="row"><span class="k">defense</span>Session bound to HMAC(SECRET_KEY, password_hash) + strong protection</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">5</span>Missing Behavioral Anomaly Detection</div>
+    <div class="cat">Authentication · login brute force</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">8 rapid failed logins</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">[200, 200, 200, 429, 429, 429, 429, 429] — throttled (429 Too Many Requests)</span></div>
+    <div class="row"><span class="k">defense</span>Per-IP / per-account sliding-window rate limiter (app/ratelimit.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">6</span>Host Header Injection</div>
+    <div class="cat">Security Misconfiguration</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">Host: evil.com</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">HTTP 400 Bad Request (host allow-list)</span></div>
+    <div class="row"><span class="k">defense</span>check_host allow-list: 127.0.0.1 / localhost / PUBLIC_URL (app/security.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">7</span>Improper Input Handling</div>
+    <div class="cat">Input Validation · quantity</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">qty = -5 / 0 / 99999 / abc</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">All rejected — only whole numbers 1–10 accepted</span></div>
+    <div class="row"><span class="k">defense</span>Server-side quantity validation + stock check (app/cart/routes.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">8</span>Excessive Client-Side Trust</div>
+    <div class="cat">Business Logic · price tampering</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">POST /cart/add/1 with price=1 / unit_price=1</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">Client price ignored — totals computed from the database</span></div>
+    <div class="row"><span class="k">defense</span>Prices read server-side from DB only; client fields untrusted</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">9</span>Flawed Coupon Logic</div>
+    <div class="cat">Business Logic · coupons</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">apply made-up coupon FREESTUFF999</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">Rejected — "Invalid or expired coupon"</span></div>
+    <div class="row"><span class="k">defense</span>Signed codes, owner check, atomic use-count + UNIQUE redemption</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">10</span>IDOR</div>
+    <div class="cat">Broken Access Control · order ownership</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">GET /orders/&lt;guessed-ref&gt;</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">HTTP 404 — random public_id + user_id filter</span></div>
+    <div class="row"><span class="k">defense</span>secrets.token_urlsafe(16) ref AND ownership filter (app/orders/routes.py)</div>
+  </div>
+
+  <div class="card">
+    <div class="top"><div><div class="name"><span class="n">11</span>Insufficient Workflow Validation</div>
+    <div class="cat">Business Logic · checkout replay</div></div><span class="badge">✓ BLOCKED</span></div>
+    <div class="row"><span class="k">payload</span><span class="payload">POST /checkout with a forged one-time token</span></div>
+    <div class="row"><span class="k">observed</span><span class="obs">HTTP 302 — order rejected / redirected (no double-spend)</span></div>
+    <div class="row"><span class="k">defense</span>One-time UNIQUE checkout token + atomic conditional UPDATEs</div>
+  </div>
+
+  <footer>
+    Generated by <b>attack_evidence.py</b> against the hardened SecureShop build ·
+    All attacks reproducible on the local deployment · No production data touched.
+  </footer>
+</div>
+</body>
+</html>

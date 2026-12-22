@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureShop — Vulnerability Lab (Red vs Blue)</title>
+<meta name="claude:search" content="An interactive English security lab that walks through SecureShop's vulnerabilities. A sidebar lists each finding (admin session forgery, RCE via debug mode, account timing enumeration, open redirect, unconfirmed-account password overwrite, TOTP replay, state-changing GET) with severity and CVSS. Selecting one plays a step-by-step attack simulation in a mock terminal and browser, and an 'Apply Fix' toggle replays the Blue Team remediation. A professional red-team vs blue-team teaching dashboard for a university software security project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#11161f; --panel2:#161c28; --panel3:#1b2231;
+    --border:#242d3d; --border2:#2f3a4d;
+    --text:#e8edf4; --muted:#8893a5; --faint:#5e6878;
+    --accent:#6366f1; --accent2:#818cf8; --accentbg:#1a1f3a;
+    --red:#f4556b; --redbg:#241419; --redbd:#45202b;
+    --green:#34d399; --greenbg:#0f2620; --greenbd:#1d4a3a;
+    --amber:#fbbf24; --blue:#60a5fa;
+    --term:#070a0f; --termtext:#c6d2e0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;-webkit-font-smoothing:antialiased}
+  .app{display:grid;grid-template-columns:340px 1fr;height:100vh}
+
+  /* ===== Sidebar ===== */
+  .sidebar{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+  .brand{padding:22px 22px 18px;border-bottom:1px solid var(--border)}
+  .brand .top{display:flex;align-items:center;gap:11px}
+  .brand .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#a855f7);display:grid;place-items:center;font-size:17px;box-shadow:0 4px 14px rgba(99,102,241,.4)}
+  .brand .logo{font-weight:800;font-size:17px;letter-spacing:-.3px}
+  .brand .logo span{color:var(--accent2)}
+  .brand .sub{color:var(--muted);font-size:12px;margin-top:3px;letter-spacing:.2px}
+  .sidehead{padding:16px 22px 8px;font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--faint);text-transform:uppercase}
+  .vlist{overflow-y:auto;padding:0 14px 16px;flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+  .vitem{background:var(--panel2);border:1px solid var(--border);border-radius:11px;padding:13px 14px;cursor:pointer;transition:.16s ease}
+  .vitem:hover{border-color:var(--border2);background:var(--panel3)}
+  .vitem.active{border-color:var(--accent);background:linear-gradient(100deg,var(--accentbg),var(--panel2))}
+  .vitem .vtop{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .sevdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .sd-crit{background:var(--red);box-shadow:0 0 8px var(--red)}
+  .sd-high{background:#fb923c;box-shadow:0 0 8px #fb923c}
+  .sd-med{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  .sd-low{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .vitem h3{font-size:13.5px;font-weight:600;line-height:1.35;letter-spacing:-.2px}
+  .vitem .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .badge{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:6px;letter-spacing:.2px}
+  .b-crit{background:#2a1218;color:#ff93a4;border:1px solid #4a1e28}
+  .b-high{background:#2a1a10;color:#ffb37a;border:1px solid #4a2e1b}
+  .b-med{background:#2a260f;color:#ffdd7a;border:1px solid #4a421b}
+  .b-low{background:#0f2620;color:#7ff0c4;border:1px solid #1b4a3a}
+  .b-mit{background:#0f1f33;color:#8cc0ff;border:1px solid #1b3a5a}
+  .b-open{background:#2a1a2e;color:#e5a3ff;border:1px solid #4a2b52}
+
+  /* ===== Main ===== */
+  .main{overflow-y:auto;min-height:0}
+  .mainwrap{max-width:900px;margin:0 auto;padding:34px 40px 48px}
+  .crumb{font-size:12px;color:var(--faint);margin-bottom:14px;letter-spacing:.3px}
+  .crumb b{color:var(--muted)}
+  .htitle{font-size:27px;font-weight:800;letter-spacing:-.6px;margin-bottom:14px;line-height:1.2}
+  .meta{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:20px}
+  .chip{font-size:12px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:5px 11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .chip b{color:var(--text);font-weight:600}
+  .chip.cvss b{color:var(--amber)}
+  .chip code{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--accent2)}
+  .desc{background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:18px 20px;line-height:1.75;font-size:14.5px;color:#cdd6e2;margin-bottom:22px}
+  .desc b{color:var(--text);font-weight:600}
+  .desc code{font-family:'JetBrains Mono',monospace;font-size:12.5px;background:var(--panel3);padding:1px 6px;border-radius:5px;color:var(--accent2)}
+
+  /* mode toggle */
+  .modebar{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:5px;gap:5px;margin-bottom:22px}
+  .mbtn{flex:1;border:none;background:transparent;color:var(--muted);border-radius:9px;padding:12px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:.16s;display:flex;align-items:center;justify-content:center;gap:9px;letter-spacing:.2px}
+  .mbtn:hover{color:var(--text)}
+  .mbtn .mi{width:9px;height:9px;border-radius:50%}
+  .mbtn.attack .mi{background:var(--red)}
+  .mbtn.fix .mi{background:var(--green)}
+  .mbtn.attack.on{background:var(--red);color:#fff;box-shadow:0 2px 12px rgba(244,85,107,.3)}
+  .mbtn.attack.on .mi{background:#fff}
+  .mbtn.fix.on{background:var(--green);color:#042016;box-shadow:0 2px 12px rgba(52,211,153,.25)}
+  .mbtn.fix.on .mi{background:#042016}
+
+  /* ===== Simulation ===== */
+  .sim{background:var(--panel);border:1px solid var(--border);border-radius:15px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+  .sim-top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px}
+  .sim-top .st-left{display:flex;align-items:center;gap:11px;font-size:13px}
+  .st-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;letter-spacing:.4px;text-transform:uppercase}
+  .st-pill.red{background:var(--redbg);color:var(--red);border:1px solid var(--redbd)}
+  .st-pill.green{background:var(--greenbg);color:var(--green);border:1px solid var(--greenbd)}
+  .st-title{color:var(--muted);font-weight:500}
+  .st-count{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+  .progress{height:3px;background:var(--panel3)}
+  .progress .bar{height:100%;transition:width .35s ease}
+  .bar.red{background:linear-gradient(90deg,var(--red),#ff8fa0)}
+  .bar.green{background:linear-gradient(90deg,var(--green),#6ee7b7)}
+  .screen{min-height:340px;padding:26px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#0d1119,#080b10)}
+
+  /* terminal */
+  .term{width:100%;max-width:720px;background:var(--term);border:1px solid #1a222e;border-radius:11px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:pop .3s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .term .tbar{display:flex;align-items:center;gap:7px;padding:10px 13px;background:#0d1219;border-bottom:1px solid #1a222e}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .d1{background:#ff5f57}.d2{background:#febc2e}.d3{background:#28c840}
+  .term .tbar .tt{margin-left:10px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#56627a}
+  .term .body{padding:16px 18px;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.85;white-space:pre-wrap;color:var(--termtext);min-height:200px}
+  .term .cmd{color:#7ee787}.term .out{color:#9aabbf}.term .warn{color:#ffb86b}
+  .term .ok{color:#4ade80;font-weight:600}.term .bad{color:#ff8092;font-weight:600}
+  .term .hl{color:#fbbf24;font-weight:600}.term .cmt{color:#5e6878;font-style:italic}
+  .cursor{display:inline-block;width:8px;height:14px;background:#4ade80;animation:blink 1.05s steps(1) infinite;vertical-align:text-bottom}
+  @keyframes blink{50%{opacity:0}}
+
+  /* browser */
+  .brow{width:100%;max-width:720px;background:#fff;color:#111;border-radius:11px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:pop .3s ease}
+  .brow .url{display:flex;align-items:center;gap:9px;padding:10px 13px;background:#eef1f5;border-bottom:1px solid #dce0e6;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#55606e}
+  .brow .url .lock{color:#1f9d55}
+  .brow .url .box{flex:1;background:#fff;border:1px solid #dce0e6;border-radius:7px;padding:5px 11px;color:#333}
+  .brow .page{padding:24px;min-height:220px}
+  .brow .topbar{background:linear-gradient(90deg,#6d4bff,#8b5cf6);color:#fff;text-align:center;font-size:11.5px;padding:7px;margin:-24px -24px 18px;font-weight:500}
+  .brow .flash{border-radius:9px;padding:11px 15px;font-size:13.5px;margin-bottom:15px;font-weight:500}
+  .brow .flash.info{background:#eef0ff;color:#3b35a0;border:1px solid #d6d9ff}
+  .brow .flash.err{background:#fdecec;color:#b42318;border:1px solid #f7cdcd}
+  .brow .flash.ok{background:#e9f8ef;color:#116b35;border:1px solid #c3ecd3}
+  .brow .note{font-size:12.5px;color:#6b7280}
+  .brow h2{font-size:19px;margin-bottom:14px;font-weight:700}
+  .brow .adminbox{border:1.5px solid #6d4bff;border-radius:11px;padding:20px;background:linear-gradient(180deg,#faf8ff,#fff)}
+  .brow .adminbox .t{font-size:16px;font-weight:800;color:#5b3fe0;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .brow .krow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef0f3;font-size:13px}
+  .brow .krow:last-child{border:none}
+  .brow .krow b{font-variant-numeric:tabular-nums}
+  .brow .err500{text-align:center;padding:36px 10px}
+  .brow .err500 .code{font-size:44px;font-weight:800;color:#b42318;letter-spacing:-1px}
+  .brow .err500 .m{font-family:'JetBrains Mono',monospace;color:#b42318;font-size:13px;margin-top:6px}
+  .brow .lockbox{border:1px solid #d6dae0;border-radius:10px;padding:20px;text-align:center;background:#f6f7f9}
+  .brow .lockbox b{font-size:15px}
+  .brow .lockbox .pin{font-family:'JetBrains Mono',monospace;background:#fff;border:1px solid #d6dae0;border-radius:6px;padding:4px 10px;font-weight:600}
+
+  /* caption */
+  .caption{padding:18px 20px;border-top:1px solid var(--border);background:var(--panel2);font-size:14px;line-height:1.75;color:#cdd6e2}
+  .caption b{color:var(--text);font-weight:600}
+  .caption code{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--panel3);padding:1px 6px;border-radius:5px;color:var(--accent2)}
+
+  /* controls */
+  .controls{display:flex;align-items:center;gap:10px;padding:15px 18px;border-top:1px solid var(--border)}
+  .steps-dots{display:flex;gap:6px;margin-right:auto}
+  .pd{width:22px;height:4px;border-radius:3px;background:var(--border2);transition:.25s;cursor:pointer}
+  .pd.on{background:var(--accent)}
+  .cbtn{background:var(--panel3);border:1px solid var(--border2);color:var(--text);border-radius:9px;padding:9px 15px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:6px}
+  .cbtn:hover:not(:disabled){border-color:var(--accent);background:var(--accentbg)}
+  .cbtn:disabled{opacity:.35;cursor:not-allowed}
+  .cbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .cbtn.primary:hover{background:var(--accent2)}
+  .foot{color:var(--faint);font-size:12.5px;text-align:center;margin-top:18px;line-height:1.7}
+  .foot kbd{font-family:'JetBrains Mono',monospace;background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:11px;color:var(--muted)}
+  @media(max-width:880px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}.sidebar{max-height:40vh}.mainwrap{padding:24px 20px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="top">
+        <div class="mark">🛡️</div>
+        <div>
+          <div class="logo">Secure<span>Shop</span></div>
+          <div class="sub">Vulnerability Lab · Red vs Blue</div>
+        </div>
+      </div>
+    </div>
+    <div class="sidehead">Findings</div>
+    <div class="vlist" id="vlist"></div>
+  </aside>
+
+  <main class="main">
+    <div class="mainwrap">
+      <div class="crumb" id="crumb"></div>
+      <h1 class="htitle" id="vtitle"></h1>
+      <div class="meta" id="vmeta"></div>
+      <div class="desc" id="vdesc"></div>
+
+      <div class="modebar">
+        <button class="mbtn attack on" id="btnAttack" onclick="setMode('attack')"><span class="mi"></span>Attack Simulation</button>
+        <button class="mbtn fix" id="btnFix" onclick="setMode('fix')"><span class="mi"></span>Apply Fix · Blue Team</button>
+      </div>
+
+      <div class="sim">
+        <div class="sim-top">
+          <div class="st-left">
+            <span class="st-pill red" id="stPill">RED TEAM</span>
+            <span class="st-title" id="stepTitle"></span>
+          </div>
+          <span class="st-count"><span id="stepNum">1</span> / <span id="stepTot">1</span></span>
+        </div>
+        <div class="progress"><div class="bar red" id="bar"></div></div>
+        <div class="screen" id="screen"></div>
+        <div class="caption" id="caption"></div>
+        <div class="controls">
+          <div class="steps-dots" id="dots"></div>
+          <button class="cbtn" id="prev" onclick="step(-1)">← Prev</button>
+          <button class="cbtn" id="next" onclick="step(1)">Next →</button>
+          <button class="cbtn primary" id="replay" onclick="goStep(0)">↻ Restart</button>
+        </div>
+      </div>
+
+      <div class="foot">
+        Select a finding on the left · toggle <b>Attack</b> / <b>Apply Fix</b> · navigate with <kbd>←</kbd> <kbd>→</kbd>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const VULNS = [
+  {
+    id:"session", title:"Admin Session Forgery", sev:"crit", cvss:"9.1", file:"app/__init__.py",
+    status:"Mitigated", statusType:"mit",
+    cat:"Broken Authentication",
+    desc:"The app trusts a <code>session</code> cookie signed with <b>SECRET_KEY</b>. That key was leaked in git, so an attacker can sign their own cookie claiming to be the admin and the server will trust it — full account takeover without a password.",
+    attack:[
+      {t:"Recon — identify the admin",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ python -c "SELECT id,email,role FROM users"</span>
+<span class="out">(1, 'student1@gmail.com', 'user')</span>
+<span class="out">(2, 'tester1@gmail.com',  'user')</span>
+<span class="out">(3, '<span class="hl">admin@gmail.com</span>',   '<span class="bad">admin</span>')</span>`,cap:"We query the database for users and learn the <b>admin is user id 3</b> — the id we'll embed in the forged cookie."},
+      {t:"Forge the session cookie",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ python exploit.py "&lt;User-Agent&gt;" 3</span>
+<span class="cmt"># signs the cookie with the leaked SECRET_KEY</span>
+<span class="ok">.eJwdjDEOAjEMBP-SmsKO7cTmMyf...pNjM1HN9Gs</span><span class="cursor"></span>`,cap:"Using the leaked key, the script mints a cookie containing <code>_user_id = 3</code>. The green blob is a <b>valid admin session</b>."},
+      {t:"Inject the cookie",type:"brow",url:"127.0.0.1:5000  ›  DevTools › Application › Cookies",lines:`<div class="krow"><b>Name</b><b>Value</b></div><div class="krow"><span>session</span><span style="font-family:monospace;color:#6d4bff">.eJwdjDEOAjEMBP-Sms…</span></div><div class="krow"><span>csrftoken</span><span style="font-family:monospace">t7VFkpU…</span></div>`,cap:"In DevTools we replace our real <code>session</code> cookie with the forged one."},
+      {t:"Access the admin panel",type:"brow",url:"127.0.0.1:5000/admin/",admin:true,cap:"We open <code>/admin/</code>. The server validates the signature and grants access — <b>admin dashboard, no password required</b>. ✅ Exploit successful."}
+    ],
+    fix:[
+      {t:"Rotate the key & purge .env",type:"term",tt:"blue@secureshop",lines:`<span class="cmd">$ git rm --cached .env</span>
+<span class="cmd">$ python tools/rotate_secret.py</span>
+<span class="ok">SECRET_KEY rotated ✓  (old key invalidated)</span>`,cap:"Blue Team rotates the key and removes <code>.env</code> from version control. The leaked key is now worthless."},
+      {t:"Bind the session to the password hash",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># utils.py — session fingerprint</span>
+<span class="out">session["pwfp"] = HMAC(SECRET_KEY,</span>
+<span class="out">        password_hash + session_version)</span>
+<span class="ok"># cookie now tied to the DB password hash</span>`,cap:"The session is now bound to an <b>HMAC of the user's password hash</b>. Forgery requires the hash from the database, which the attacker cannot read."},
+      {t:"Replay the attack → rejected",type:"brow",url:"127.0.0.1:5000/admin/",lines:`<div class="flash err">302 → Redirect to /auth/login</div><div class="krow"><span>Forged cookie</span><span style="color:#b42318;font-weight:600">pwfp mismatch</span></div>`,cap:"Even with the correct key, forgery fails — the cookie needs a password hash we don't have. <b>302 back to login.</b> 🛡️"}
+    ]
+  },
+  {
+    id:"rce", title:"Remote Code Execution (Debug Console)", sev:"crit", cvss:"9.8", file:"run.py",
+    status:"Mitigated", statusType:"mit", cat:"Security Misconfiguration",
+    desc:"The server ran with <b>debug=True</b>, exposing the Werkzeug debugger — an in-browser Python console that executes on the server. Triggering any error opens it; the console PIN is printed to the server's own shell.",
+    attack:[
+      {t:"Craft a poisoned cart cookie",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ python crash.py "&lt;User-Agent&gt;"</span>
+<span class="cmt"># cart with qty as a list instead of an int</span>
+<span class="ok">.eJwNyjkOwkAMAMC_uE5h72nn...O1Vcfc</span>`,cap:"We build a cookie holding a malformed cart. As soon as the app reads it, the request will crash."},
+      {t:"Open /cart/ → server crashes",type:"brow",url:"127.0.0.1:5000/cart/",err500:true,errtitle:"TypeError",errmsg:"unsupported operand type(s) for +=: 'int' and 'list'",cap:"The app sums quantities (<code>int += list</code>) and throws. Because <code>debug=True</code>, the interactive debugger page is served instead of a generic error."},
+      {t:"Unlock the console with the PIN",type:"brow",url:"127.0.0.1:5000/cart/  ›  Werkzeug Debugger",lockbox:true,cap:"The console is PIN-locked, but the prompt itself says the PIN is <b>printed on the server's shell</b>. We read it and unlock."},
+      {t:"Execute a system command = RCE",type:"term",tt:"werkzeug-console",lines:`<span class="out">[console ready]</span>
+<span class="cmd">&gt;&gt;&gt; __import__('os').popen('whoami').read()</span>
+<span class="ok">'desktop-35h58t1\\\\a i\\n'</span>`,cap:"We run <code>whoami</code> and get the server's host and user back — <b>arbitrary command execution = full server compromise</b>. ✅"}
+    ],
+    fix:[
+      {t:"Disable debug mode by default",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># run.py</span>
+<span class="out">debug = os.environ.get("APP_DEBUG") == "1"</span>
+<span class="ok">app.run(debug=False)   # default</span>`,cap:"Blue Team sets <code>debug=False</code> by default; the console is never exposed in normal operation."},
+      {t:"Same crash → generic error",type:"brow",url:"127.0.0.1:5000/cart/",err500:true,errtitle:"500",errmsg:"Internal Server Error",nostack:true,cap:"The same poisoned cookie now yields a <b>plain 500 page</b> — no console, no stack trace, no source disclosure. 🛡️"}
+    ]
+  },
+  {
+    id:"timing", title:"Username Enumeration via Timing", sev:"med", cvss:"5.3", file:"app/auth/routes.py",
+    status:"Mitigated", statusType:"mit", cat:"Information Disclosure",
+    desc:"The login message is uniform, but <b>response time</b> leaks account existence: a known email triggers a slow Argon2 verification, an unknown one returns almost instantly.",
+    attack:[
+      {t:"Measure response times",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ python timing.py</span>
+<span class="out">EXISTS  tester1@gmail.com   369  167  158  | avg <span class="bad">231.6 ms</span></span>
+<span class="out">ABSENT  ghost_999@gmail.com  7.9  7.4  8.4  | avg <span class="ok">7.6 ms</span></span>`,cap:"A registered email takes <b>231 ms</b>; an unknown one takes <b>7.6 ms</b> — a ~30× gap."},
+      {t:"Conclusion",type:"term",tt:"attacker@kali",lines:`<span class="cmt"># exists  → password is verified (slow)</span>
+<span class="cmt"># absent  → returns immediately (fast)</span>
+<span class="bad">→ enumerate valid accounts without any password</span>`,cap:"The timing gap lets us build a list of valid accounts (enumeration) — a stepping stone for credential-stuffing or phishing."}
+    ],
+    fix:[
+      {t:"Dummy verification for unknown users",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># utils.py</span>
+<span class="out">if user: ok = user.check_password(pw)</span>
+<span class="out">else:    dummy_verify(pw)   # same Argon2 cost</span>`,cap:"When the email is unknown, the app performs a <b>dummy Argon2 verification</b> of equal cost."},
+      {t:"Re-measure → constant time",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ python timing.py</span>
+<span class="out">EXISTS  tester1@gmail.com   | avg <span class="ok">90.4 ms</span></span>
+<span class="out">ABSENT  ghost_999@gmail.com | avg <span class="ok">92.1 ms</span></span>
+<span class="ok">→ gap eliminated (times are equal)</span>`,cap:"Response times are now indistinguishable, so account existence can no longer be inferred. 🛡️"}
+    ]
+  },
+  {
+    id:"redirect", title:"Open Redirect", sev:"low", cvss:"4.3", file:"app/auth/routes.py",
+    status:"Mitigated", statusType:"mit", cat:"Improper Input Validation",
+    desc:"The post-login <b>next</b> parameter accepted any destination, enabling phishing — the link appears to originate from the trusted site but lands on an attacker domain.",
+    attack:[
+      {t:"Malicious next parameter",type:"brow",url:"127.0.0.1:5000/auth/login?next=//evil.com",lines:`<div class="flash info">After successful login…</div><div class="flash err">302 → Location: <b>//evil.com</b></div>`,cap:"The legacy filter accepted <code>next=//evil.com</code> and redirected the user to an external, attacker-controlled site."}
+    ],
+    fix:[
+      {t:"Strict relative-path filter",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># _safe_next</span>
+<span class="out">if t.startswith("/") and not</span>
+<span class="out">   t.startswith(("//","/\\\\")) and</span>
+<span class="out">   not urlparse(t).netloc:  return t</span>
+<span class="ok">return url_for("home")</span>`,cap:"Only relative paths are allowed; <code>//</code> and <code>/\\</code> prefixes are blocked."},
+      {t:"Replay → neutralised",type:"brow",url:"127.0.0.1:5000/auth/login?next=//evil.com",lines:`<div class="flash ok">302 → Location: <b>/</b></div><p class="note" style="color:#116b35">evil.com rejected — redirected to home</p>`,cap:"Both <code>//evil.com</code> and <code>/\\evil.com</code> now resolve to <code>/</code>. No external redirect. 🛡️"}
+    ]
+  },
+  {
+    id:"a1", title:"Unconfirmed-Account Password Overwrite", sev:"med", cvss:"5.4", file:"app/auth/routes.py",
+    status:"Open", statusType:"open", cat:"Business Logic",
+    desc:"\"Newest registration wins\": re-registering an <b>unconfirmed</b> email overwrites its password and invalidates the original owner's confirmation link — denying them their account (not a full takeover).",
+    attack:[
+      {t:"Victim registers",type:"brow",url:"127.0.0.1:5000/auth/register",lines:`<div class="flash info">If the email is valid, check your inbox for a confirmation link.</div><p class="note">demo_victim@example.com · not yet confirmed</p>`,cap:"The victim creates an account with <code>demo_victim@example.com</code>; a confirmation link is emailed to them."},
+      {t:"State before attack",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ SELECT id,email,is_confirmed,hash FROM users</span>
+<span class="out">(3, 'demo_victim@example.com', <span class="bad">0</span>, '…<span class="hl">t8ULgRR9</span>')</span>`,cap:"User id 3, <code>0</code> = unconfirmed, hash ends in <b>t8ULgRR9</b>. Remember this hash."},
+      {t:"Attacker re-registers same email",type:"brow",url:"127.0.0.1:5000/auth/register",lines:`<div class="flash info">Same email: demo_victim@example.com</div><p class="note">with the attacker's password — accepted silently</p>`,cap:"The attacker registers the <b>same email</b> with their own password. The app accepts it without objection."},
+      {t:"State after attack",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ SELECT id,email,is_confirmed,hash FROM users</span>
+<span class="out">(3, 'demo_victim@example.com', <span class="bad">0</span>, '…<span class="bad">alHGxBOn</span>')</span>`,cap:"Same account, still unconfirmed, but the hash <b>changed</b> from t8ULgRR9 to <b>alHGxBOn</b> — the password was overwritten."},
+      {t:"Victim's link is dead",type:"brow",url:"127.0.0.1:5000/auth/confirm/…",lines:`<div class="flash err">The confirmation link is invalid or has expired.</div>`,cap:"The victim opens their original link → <b>dead</b> (it was bound to the old password). They can never confirm the account. ✅ Exploit complete."}
+    ],
+    fix:[
+      {t:"Reject existing email on re-register",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># register</span>
+<span class="out">if User.query.filter_by(email=e).first():</span>
+<span class="ok">    # do NOT overwrite — resend confirmation only</span>
+<span class="ok">    return "If valid, check your inbox"</span>`,cap:"Fix: if the email already exists, <b>do not overwrite</b> the password — leave the existing account intact."},
+      {t:"Attacker re-registers → hash unchanged",type:"term",tt:"blue@secureshop",lines:`<span class="cmd">$ SELECT id,email,is_confirmed,hash FROM users</span>
+<span class="out">(3, 'demo_victim@example.com', 0, '…<span class="ok">t8ULgRR9</span>')</span>
+<span class="ok">→ hash unchanged — victim's link still valid</span>`,cap:"The attacker's attempt no longer alters the hash, so the victim's link stays valid and they can confirm normally. 🛡️"}
+    ]
+  },
+  {
+    id:"b1", title:"TOTP Replay After Transaction Rollback", sev:"low", cvss:"3.1", file:"app/admin/routes.py",
+    status:"Open", statusType:"open", cat:"Transaction Integrity",
+    desc:"In the admin credit adjustment, the TOTP code is marked used but not committed. If the business operation fails and rolls back, the \"used\" mark is reverted, so the same code remains valid for a few seconds.",
+    attack:[
+      {t:"Admin consumes a TOTP code",type:"term",tt:"admin-session",lines:`<span class="cmt"># adjust_credit()</span>
+<span class="out">current_user.totp_last_step = step   # uncommitted</span>
+<span class="cmt"># attempt to reduce balance below zero…</span>`,cap:"A valid TOTP code is marked consumed in memory only (not yet persisted)."},
+      {t:"Operation fails → rollback",type:"term",tt:"admin-session",lines:`<span class="bad">CheckoutError: balance below zero</span>
+<span class="warn">db.session.rollback()</span>
+<span class="bad">→ the 'used' mark is reverted with the rollback</span>`,cap:"The balance can't go negative, so the transaction rolls back — which also undoes the record that the code was used."},
+      {t:"Same code works again",type:"term",tt:"admin-session",lines:`<span class="cmt"># within the same 30s window</span>
+<span class="bad">→ the same TOTP code is accepted a second time</span>`,cap:"The code can be replayed for a few seconds. Low impact: the admin is reusing their own code — hence <b>Low</b>."}
+    ],
+    fix:[
+      {t:"Commit code consumption first",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># spend the code in its own transaction</span>
+<span class="out">UPDATE users SET totp_last_step=:s</span>
+<span class="out">  WHERE totp_last_step &lt; :s</span>
+<span class="ok">db.session.commit()   # before the business op</span>`,cap:"Fix: commit the code consumption <b>before</b> the business operation, so a later rollback can't un-spend it. 🛡️"}
+    ]
+  },
+  {
+    id:"c1", title:"State-Changing GET (TOTP Secret)", sev:"low", cvss:"3.5", file:"app/admin/routes.py",
+    status:"Open", statusType:"open", cat:"CSRF / Unsafe Method",
+    desc:"<b>GET /admin/security/totp</b> regenerates a fresh TOTP secret on every page load. A GET request should never change server state.",
+    attack:[
+      {t:"Each load changes the secret",type:"term",tt:"attacker@kali",lines:`<span class="cmd">$ GET /admin/security/totp   (load 1)</span>
+<span class="out">totp_secret = JBSWY3DPEH…</span>
+<span class="cmd">$ GET /admin/security/totp   (load 2)</span>
+<span class="bad">totp_secret = KRSXG5CTMV…  ← changed!</span>`,cap:"Each GET regenerates and persists a new secret — a state change on a safe method."},
+      {t:"Limited impact",type:"term",tt:"analysis",lines:`<span class="cmt"># SameSite=Lax blocks cross-site exploitation</span>
+<span class="cmt"># affects the admin's own account only</span>
+<span class="warn">→ Low: poor practice more than an exploitable flaw</span>`,cap:"Cross-site abuse is blocked by SameSite=Lax and it only affects the admin themselves — hence <b>Low</b>."}
+    ],
+    fix:[
+      {t:"Make GET read-only",type:"term",tt:"blue@secureshop",lines:`<span class="cmt"># GET: display the current secret only</span>
+<span class="cmt"># POST: the only method that generates/confirms</span>
+<span class="ok">@bp.route(..., methods=["POST"])  # mutations</span>`,cap:"Fix: GET only <b>displays</b> state; any mutation (generate/confirm) happens via POST with a CSRF token. 🛡️"}
+    ]
+  }
+];
+
+const SEV={crit:"Critical",high:"High",med:"Medium",low:"Low"};
+let cur=0, mode="attack", idx=0;
+
+function renderSidebar(){
+  document.getElementById("vlist").innerHTML = VULNS.map((v,i)=>`
+    <div class="vitem ${i===cur?'active':''}" onclick="selectVuln(${i})">
+      <div class="vtop"><span class="sevdot sd-${v.sev}"></span><h3>${v.title}</h3></div>
+      <div class="tags">
+        <span class="badge b-${v.sev}">${SEV[v.sev]}</span>
+        <span class="badge b-${v.statusType}">${v.status}</span>
+      </div>
+    </div>`).join("");
+}
+function selectVuln(i){cur=i;mode="attack";idx=0;renderSidebar();renderHead();updateModeBtns();renderStep();document.querySelector('.main').scrollTo({top:0,behavior:'smooth'});}
+function setMode(m){mode=m;idx=0;updateModeBtns();renderStep();}
+function updateModeBtns(){
+  document.getElementById("btnAttack").classList.toggle("on",mode==="attack");
+  document.getElementById("btnFix").classList.toggle("on",mode==="fix");
+}
+function renderHead(){
+  const v=VULNS[cur];
+  document.getElementById("crumb").innerHTML=`Findings <b>›</b> ${v.cat}`;
+  document.getElementById("vtitle").textContent=v.title;
+  document.getElementById("vmeta").innerHTML=`
+    <span class="chip"><span class="sevdot sd-${v.sev}"></span>Severity: <b>${SEV[v.sev]}</b></span>
+    <span class="chip cvss">CVSS: <b>${v.cvss}</b></span>
+    <span class="chip">Status: <b>${v.status}</b></span>
+    <span class="chip">File: <code>${v.file}</code></span>`;
+  document.getElementById("vdesc").innerHTML=v.desc;
+}
+function step(d){const s=VULNS[cur][mode];idx=Math.max(0,Math.min(s.length-1,idx+d));renderStep();}
+function goStep(n){idx=n;renderStep();}
+
+function renderStep(){
+  const steps=VULNS[cur][mode], s=steps[idx], red=mode==="attack";
+  document.getElementById("stepNum").textContent=idx+1;
+  document.getElementById("stepTot").textContent=steps.length;
+  document.getElementById("stepTitle").textContent=s.t;
+  const pill=document.getElementById("stPill");
+  pill.textContent=red?"RED TEAM":"BLUE TEAM";
+  pill.className="st-pill "+(red?"red":"green");
+  const bar=document.getElementById("bar");
+  bar.className="bar "+(red?"red":"green");
+  bar.style.width=((idx+1)/steps.length*100)+"%";
+  document.getElementById("dots").innerHTML=steps.map((_,i)=>`<div class="pd ${i<=idx?'on':''}" onclick="goStep(${i})"></div>`).join("");
+  document.getElementById("prev").disabled=idx===0;
+  document.getElementById("next").disabled=idx===steps.length-1;
+  document.getElementById("caption").innerHTML=s.cap;
+
+  let html="";
+  if(s.type==="term"){
+    html=`<div class="term"><div class="tbar"><span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="tt">${s.tt||'shell'}</span></div><div class="body">${s.lines}</div></div>`;
+  } else {
+    let page="";
+    if(s.admin){
+      page=`<div class="topbar">Free shipping on orders over 500 EGP · Easy returns</div>
+        <div class="adminbox"><div class="t">🔓 Admin Dashboard</div>
+        <div class="krow"><span>Users</span><b>3</b></div>
+        <div class="krow"><span>Orders</span><b>128</b></div>
+        <div class="krow"><span>Revenue</span><b>45,200 EGP</b></div>
+        <div class="krow"><span style="color:#5b3fe0;font-weight:600">Access gained — no password used</span><b style="color:#5b3fe0">✓</b></div></div>`;
+    } else if(s.err500){
+      page=`<div class="err500"><div class="code">${s.errtitle}</div><div class="m">${s.errmsg}</div>
+        ${s.nostack?'<p class="note" style="margin-top:16px">Generic error page — no console, no details</p>':'<p class="note" style="margin-top:16px">Traceback… Werkzeug Debugger → interactive console</p>'}</div>`;
+    } else if(s.lockbox){
+      page=`<div class="lockbox"><b>Console Locked</b>
+        <p class="note" style="margin:10px 0">The console is locked. The PIN is printed on the standard output of the shell running the server.</p>
+        <div>PIN: <span class="pin">518-132-464</span> &nbsp;<button style="font-size:12px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff">Confirm PIN</button></div></div>`;
+    } else {
+      page=`<div class="topbar">Free shipping on orders over 500 EGP · Easy returns</div>${s.lines}`;
+    }
+    html=`<div class="brow"><div class="url"><span class="lock">🔒</span><div class="box">${s.url}</div></div><div class="page">${page}</div></div>`;
+  }
+  document.getElementById("screen").innerHTML=html;
+  saveState();
+}
+function saveState(){try{window.claude?.hot?.snapshot(()=>({cur,mode,idx}));}catch(e){}}
+function boot(d){if(d&&typeof d.cur==="number"){cur=d.cur;mode=d.mode||"attack";idx=d.idx||0;}renderSidebar();renderHead();updateModeBtns();renderStep();}
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);});
+if(window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot({});
+</script>
+</body>
+</html>
