@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Users</h1>
+{% include "admin/_nav.html" %}
+
+<div class="table-wrap">
+    <table class="table">
+        <tr>
+            <th>ID</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Credit</th>
+            <th>Status</th>
+            <th>Adjust credit (EGP)</th>
+            <th>Access</th>
+        </tr>
+        {% for u in users %}
+        {% set locked = u.locked_until and u.locked_until > now %}
+        <tr>
+            <td>{{ u.id }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.role }}</td>
+            <td>{{ "%.2f"|format(u.store_credit / 100) }}</td>
+            <td>
+                {% if locked %}<span class="badge off">Locked</span>
+                {% elif not u.is_confirmed %}<span class="badge">Unconfirmed</span>
+                {% else %}<span class="badge ok">Active</span>{% endif %}
+            </td>
+            <td>
+                {% if u.id != current_user.id %}
+                <form class="inline" method="post" action="{{ url_for('admin.adjust_credit', user_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input class="qty" type="number" name="amount" step="1" placeholder="+/-" required>
+                    <input type="password" name="password" placeholder="Your password" autocomplete="current-password"
+                        maxlength="128" required>
+                    {% if current_user.totp_enabled %}
+                    <input class="qty" type="text" name="totp" placeholder="Code" inputmode="numeric"
+                        autocomplete="one-time-code" maxlength="8" required>
+                    {% endif %}
+                    <button type="submit" class="btn-outline">Apply</button>
+                </form>
+                {% else %}<span class="muted">-</span>{% endif %}
+            </td>
+            <td>
+                {% if locked %}
+                <form class="inline" method="post" action="{{ url_for('admin.unlock_user', user_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-outline">Unlock</button>
+                </form>
+                {% elif not u.is_admin %}
+                <form class="inline" method="post" action="{{ url_for('admin.lock_user', user_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-link">Lock</button>
+                </form>
+                {% else %}<span class="muted">-</span>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

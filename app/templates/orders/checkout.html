@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Checkout</h1>
+{% for line in lines %}
+<p>{{ line.product.name }} x {{ line.qty }} = {{ "%.2f"|format(line.subtotal / 100) }} EGP</p>
+{% endfor %}
+<p>Subtotal: {{ "%.2f"|format(total / 100) }} EGP</p>
+{% if coupon %}
+<p>Coupon {{ coupon.code }}: -{{ "%.2f"|format(discount / 100) }} EGP</p>
+{% endif %}
+<h2>Total: {{ "%.2f"|format(final / 100) }} EGP</h2>
+<p class="muted">Your store credit: {{ "%.2f"|format(current_user.store_credit / 100) }} EGP</p>
+
+<form method="post" action="{{ url_for('orders.place_order') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">Pay with store credit</button>
+</form>
+<p><a href="{{ url_for('cart.view_cart') }}">Back to cart</a></p>
+{% endblock %}

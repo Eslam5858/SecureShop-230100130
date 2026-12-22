@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Admin two-step verification</h1>
+    {% if enabled %}
+    <p>Two-step verification is <strong>on</strong> for your account.</p>
+    <p class="muted">Lost your phone? An operator can reset it from the server with
+        <code>python make_admin.py email --reset-totp</code>.</p>
+    <p><a href="{{ url_for('admin.dashboard') }}">Back to the dashboard</a></p>
+    {% else %}
+    <p>Admin accounts must use an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis...).</p>
+    <ol>
+        <li>In the app choose <em>Add account &rarr; Enter a setup key</em>.</li>
+        <li>Account: your email. Key (time-based):<br><code>{{ secret }}</code></li>
+        <li>Enter your password and the 6-digit code the app shows.</li>
+    </ol>
+    <details>
+        <summary class="muted">Setup URI (for apps that accept it)</summary>
+        <code style="word-break: break-all">{{ uri }}</code>
+    </details>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.password.label }} {{ form.password(autocomplete="current-password") }}</p>
+        <p>{{ form.code.label }} {{ form.code(autocomplete="one-time-code", inputmode="numeric", maxlength="8") }}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,3 @@
+-r requirements.txt
+redis==5.0.8        # shared rate limiter when you run more than one worker (set REDIS_URL)
+waitress==3.0.2     # production server on Windows (on Linux use gunicorn)

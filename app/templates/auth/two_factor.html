@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Two-step verification</h1>
+    <p class="muted">Enter the 6-digit code from your authenticator app.</p>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.code.label }} {{ form.code(autocomplete="one-time-code", inputmode="numeric", maxlength="8") }}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+{% endblock %}

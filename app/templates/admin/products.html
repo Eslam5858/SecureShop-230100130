@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Products</h1>
+{% include "admin/_nav.html" %}
+<p><a class="btn" href="{{ url_for('admin.product_new') }}">+ New product</a></p>
+
+<div class="table-wrap">
+    <table class="table">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Visible</th>
+            <th></th>
+        </tr>
+        {% for p in products %}
+        <tr>
+            <td>{{ p.id }}</td>
+            <td>{{ p.name }}</td>
+            <td>{{ "%.2f"|format(p.price / 100) }} EGP</td>
+            <td>{{ p.stock }}</td>
+            <td>{% if p.is_active %}<span class="badge ok">Yes</span>{% else %}<span class="badge off">Hidden</span>{%
+                endif %}</td>
+            <td><a href="{{ url_for('admin.product_edit', product_id=p.id) }}">Edit</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

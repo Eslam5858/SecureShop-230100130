@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My account</h1>
+<div class="cart-layout">
+    <div class="form-card wide">
+        <h2>Profile</h2>
+        <p class="muted">Email: {{ current_user.email }}</p>
+        <form method="post" novalidate>
+            {{ form.hidden_tag() }}
+            <p>{{ form.full_name.label }} {{ form.full_name() }}
+                {% for e in form.full_name.errors %}<small>{{ e }}</small>{% endfor %}</p>
+            <p>{{ form.phone.label }} {{ form.phone() }}
+                {% for e in form.phone.errors %}<small>{{ e }}</small>{% endfor %}</p>
+            <p>{{ form.address.label }} {{ form.address() }}
+                {% for e in form.address.errors %}<small>{{ e }}</small>{% endfor %}</p>
+            <p>{{ form.submit() }}</p>
+        </form>
+        <a href="{{ url_for('account.password') }}">Change password</a>
+    </div>
+
+    <aside class="summary">
+        <h2>Store credit</h2>
+        <p class="big-price">{{ "%.2f"|format(current_user.store_credit / 100) }} EGP</p>
+        <h2>Recent orders</h2>
+        {% for o in orders %}
+        <div class="row">
+            <a href="{{ url_for('orders.order_detail', ref=o.public_id) }}">Order {{ o.public_id[:8] }}</a>
+            <span>{{ "%.2f"|format(o.total / 100) }} EGP</span>
+        </div>
+        {% else %}
+        <p class="muted">No orders yet.</p>
+        {% endfor %}
+        <p><a href="{{ url_for('orders.order_list') }}">All orders</a></p>
+    </aside>
+</div>
+{% endblock %}

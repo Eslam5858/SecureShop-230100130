@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pimg %}
+{% block content %}
+<section class="hero">
+    <h1>Tech essentials, securely delivered</h1>
+    <p>Shop accessories for your desk and get 10% off when you join our newsletter.</p>
+    <a class="btn btn-light" href="{{ url_for('catalog.product_list') }}">Shop now</a>
+</section>
+
+<div class="section-title">
+    <h2>New arrivals</h2>
+    <a href="{{ url_for('catalog.product_list') }}">View all</a>
+</div>
+
+<div class="grid">
+    {% for p in latest %}
+    <div class="product-card">
+        <a class="thumb ph-{{ p.id % 5 }}" href="{{ url_for('catalog.product_detail', product_id=p.id) }}">{{ pimg(p)
+            }}</a>
+        <div class="info">
+            <h3><a href="{{ url_for('catalog.product_detail', product_id=p.id) }}">{{ p.name }}</a></h3>
+            <p class="price">{{ "%.2f"|format(p.price / 100) }} EGP</p>
+            <a class="btn btn-outline block" href="{{ url_for('catalog.product_detail', product_id=p.id) }}">View</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

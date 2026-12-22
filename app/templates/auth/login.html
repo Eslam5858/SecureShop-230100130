@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Log in</h1>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.email.label }} {{ form.email() }}</p>
+        <p>{{ form.password.label }} {{ form.password() }}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+    <p class="muted"><a href="{{ url_for('auth.resend') }}">Did not get the confirmation email?</a></p>
+</div>
+{% endblock %}

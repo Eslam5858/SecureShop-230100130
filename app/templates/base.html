@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SecureShop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="topbar">Free shipping on orders over 500 EGP | Easy returns</div>
+    <nav>
+        <a class="brand" href="{{ url_for('home') }}">Secure<span>Shop</span></a>
+        <a href="{{ url_for('catalog.product_list') }}">Products</a>
+        <span class="spacer"></span>
+        <a href="{{ url_for('cart.view_cart') }}">Cart{% if cart_count %}<span class="cart-badge">{{ cart_count
+                }}</span>{% endif %}</a>
+        {% if current_user.is_authenticated %}
+        <a href="{{ url_for('orders.order_list') }}">Orders</a>
+        <a href="{{ url_for('account.profile') }}">Account</a>
+        {% if current_user.is_admin %}
+        <a href="{{ url_for('admin.dashboard') }}">Admin</a>
+        {% endif %}
+        <span class="muted user">{{ "%.2f"|format(current_user.store_credit / 100) }} EGP</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-outline">Log out</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a class="btn" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, msg in messages %}
+    <div class="flash {{ category }}">{{ msg }}</div>
+    {% endfor %}
+    {% endwith %}
+
+    <main>{% block content %}{% endblock %}</main>
+
+    <footer>
+        <form method="post" action="{{ url_for('coupons.newsletter') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="email" name="email" maxlength="255" placeholder="Newsletter email" required>
+            <button type="submit">Subscribe (get 10% off)</button>
+        </form>
+        <p class="muted">&copy; SecureShop</p>
+    </footer>
+</body>
+
+</html>

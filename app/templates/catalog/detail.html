@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pimg %}
+{% block content %}
+<div class="detail">
+    <div class="thumb large ph-{{ product.id % 5 }}">{{ pimg(product) }}</div>
+    <div>
+        <p class="muted"><a href="{{ url_for('catalog.product_list') }}">Products</a> / {{ product.name }}</p>
+        <h1>{{ product.name }}</h1>
+        <p class="big-price">{{ "%.2f"|format(product.price / 100) }} EGP</p>
+        <p>{{ product.description }}</p>
+        {% if product.stock > 0 %}
+        <p class="stock-ok">In stock: {{ product.stock }}</p>
+        <form method="post" action="{{ url_for('cart.add', product_id=product.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="buy-row">
+                <input class="qty" type="number" name="qty" value="1" min="1" max="10">
+                <button type="submit">Add to cart</button>
+            </div>
+        </form>
+        {% else %}
+        <p class="stock-out">Out of stock</p>
+        {% endif %}
+        <a href="{{ url_for('catalog.product_list') }}">&larr; Back to products</a>
+    </div>
+</div>
+{% endblock %}

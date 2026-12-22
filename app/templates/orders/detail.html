@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Order {{ order.public_id[:8] }} confirmed</h1>
+<p class="muted">{{ order.created_at.strftime("%Y-%m-%d %H:%M") }} · {{ order.status }}</p>
+{% for item in order.items %}
+<p>{{ item.name }} x {{ item.qty }} @ {{ "%.2f"|format(item.unit_price / 100) }} EGP</p>
+{% endfor %}
+<p>Subtotal: {{ "%.2f"|format(order.subtotal / 100) }} EGP</p>
+{% if order.coupon_code %}
+<p>Coupon {{ order.coupon_code }}: -{{ "%.2f"|format(order.discount / 100) }} EGP</p>
+{% endif %}
+<h2>Paid: {{ "%.2f"|format(order.total / 100) }} EGP</h2>
+<a href="{{ url_for('orders.order_list') }}">All orders</a>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Coupons</h1>
+{% include "admin/_nav.html" %}
+
+<div class="form-card wide mb">
+    <h2>New coupon</h2>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.code.label }} {{ form.code() }}
+            {% for e in form.code.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.percent.label }} {{ form.percent() }}
+            {% for e in form.percent.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.days.label }} {{ form.days() }}
+            {% for e in form.days.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.max_uses.label }} {{ form.max_uses() }}
+            {% for e in form.max_uses.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.owner_email.label }} {{ form.owner_email() }}
+            {% for e in form.owner_email.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+
+<div class="table-wrap">
+    <table class="table">
+        <tr>
+            <th>Code</th>
+            <th>%</th>
+            <th>Used</th>
+            <th>Expires</th>
+            <th>Owner</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        {% for c in coupons %}
+        <tr>
+            <td>{{ c.code }}</td>
+            <td>{{ c.percent }}</td>
+            <td>{{ c.used_count }}/{{ c.max_uses }}</td>
+            <td>{{ c.expires_at.strftime("%Y-%m-%d") }}</td>
+            <td>{{ c.owner_email or "anyone" }}</td>
+            <td>
+                {% if not c.is_active %}<span class="badge off">Disabled</span>
+                {% elif c.expires_at <= now %}<span class="badge off">Expired</span>
+                    {% else %}<span class="badge ok">Active</span>{% endif %}
+            </td>
+            <td>
+                <form class="inline" method="post" action="{{ url_for('admin.coupon_toggle', coupon_id=c.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-outline">{% if c.is_active %}Disable{% else %}Enable{% endif
+                        %}</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

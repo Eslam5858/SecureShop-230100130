@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% include "admin/_nav.html" %}
+<div class="form-card">
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.name.label }} {{ form.name() }}
+            {% for e in form.name.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.description.label }} {{ form.description(rows=4) }}
+            {% for e in form.description.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.price.label }} {{ form.price() }}
+            {% for e in form.price.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.stock.label }} {{ form.stock() }}
+            {% for e in form.stock.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.is_active() }} {{ form.is_active.label }}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+    <a href="{{ url_for('admin.products') }}">Back to products</a>
+</div>
+{% endblock %}

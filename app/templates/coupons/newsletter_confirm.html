@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Confirm your subscription</h1>
+    <p>Press the button to subscribe and receive your 10% coupon by email.</p>
+    <form method="post" action="{{ url_for('coupons.newsletter_confirm', token=token) }}">
+        {{ form.hidden_tag() }}
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+{% endblock %}

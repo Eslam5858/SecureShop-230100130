@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Confirm your account</h1>
+    <p>Enter the password you registered with to finish creating your account.</p>
+    <form method="post" action="{{ url_for('auth.confirm', token=token) }}">
+        {{ form.hidden_tag() }}
+        <p>{{ form.password.label }} {{ form.password(autocomplete="current-password") }}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+{% endblock %}

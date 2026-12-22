@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pimg %}
+{% block content %}
+<h1>Your cart</h1>
+
+{% if lines %}
+<div class="cart-layout">
+    <div>
+        {% for line in lines %}
+        <div class="cart-line">
+            <div class="thumb small ph-{{ line.product.id % 5 }}">{{ pimg(line.product) }}</div>
+            <div class="grow">
+                <h3><a href="{{ url_for('catalog.product_detail', product_id=line.product.id) }}">{{ line.product.name
+                        }}</a></h3>
+                <p class="muted">{{ "%.2f"|format(line.product.price / 100) }} EGP each</p>
+                <div class="actions">
+                    <form class="inline" method="post"
+                        action="{{ url_for('cart.update', product_id=line.product.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input class="qty" type="number" name="qty" value="{{ line.qty }}" min="1" max="10">
+                        <button type="submit" class="btn-outline">Update</button>
+                    </form>
+                    <form class="inline" method="post"
+                        action="{{ url_for('cart.remove', product_id=line.product.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-link">Remove</button>
+                    </form>
+                </div>
+            </div>
+            <p class="price">{{ "%.2f"|format(line.subtotal / 100) }} EGP</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    <aside class="summary">
+        <h2>Order summary</h2>
+        <div class="row"><span>Subtotal</span><span>{{ "%.2f"|format(total / 100) }} EGP</span></div>
+
+        {% if coupon %}
+        <div class="row"><span>Coupon {{ coupon.code }} (-{{ coupon.percent }}%)</span><span>-{{ "%.2f"|format(discount
+                / 100) }} EGP</span></div>
+        <form method="post" action="{{ url_for('coupons.remove') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-outline">Remove coupon</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ url_for('coupons.apply') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="code" maxlength="32" placeholder="Coupon code">
+            <button type="submit">Apply</button>
+        </form>
+        {% if not current_user.is_authenticated %}
+        <small class="muted">Log in to use a coupon.</small>
+        {% endif %}
+        {% endif %}
+
+        <div class="row total"><span>Total</span><span>{{ "%.2f"|format(final / 100) }} EGP</span></div>
+        <a class="btn block" href="{{ url_for('orders.checkout') }}">Proceed to checkout</a>
+    </aside>
+</div>
+{% else %}
+<div class="card">
+    <p>Your cart is empty.</p>
+    <a class="btn" href="{{ url_for('catalog.product_list') }}">Start shopping</a>
+</div>
+{% endif %}
+
+<p><a href="{{ url_for('catalog.product_list') }}">Continue shopping</a></p>
+{% endblock %}

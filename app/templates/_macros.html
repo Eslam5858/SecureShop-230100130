@@ -1,0 +1,7 @@
+{% macro pimg(p) -%}
+{%- if p.image -%}
+<img src="{{ url_for('static', filename='img/products/' ~ p.image) }}" alt="{{ p.name }}" loading="lazy">
+{%- else -%}
+{{ p.name[0] }}
+{%- endif -%}
+{%- endmacro %}

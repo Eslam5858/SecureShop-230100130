@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin dashboard</h1>
+{% include "admin/_nav.html" %}
+
+<div class="stats">
+    <div class="stat">
+        <div class="muted">Users</div>
+        <div class="num">{{ stats.users }}</div>
+    </div>
+    <div class="stat">
+        <div class="muted">Orders</div>
+        <div class="num">{{ stats.orders }}</div>
+    </div>
+    <div class="stat">
+        <div class="muted">Revenue (EGP)</div>
+        <div class="num">{{ "%.2f"|format(stats.revenue / 100) }}</div>
+    </div>
+    <div class="stat">
+        <div class="muted">Low stock items</div>
+        <div class="num">{{ stats.low_stock }}</div>
+    </div>
+</div>
+
+<h2>Recent orders</h2>
+<div class="table-wrap">
+    <table class="table">
+        <tr>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Date</th>
+        </tr>
+        {% for o, email in recent %}
+        <tr>
+            <td>#{{ o.id }}</td>
+            <td>{{ email }}</td>
+            <td>{{ "%.2f"|format(o.total / 100) }} EGP</td>
+            <td>{{ o.status }}</td>
+            <td>{{ o.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5" class="muted">No orders yet.</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endblock %}

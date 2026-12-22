@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Register</h1>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.email.label }} {{ form.email() }}
+            {% for e in form.email.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.password.label }} {{ form.password() }}
+            {% for e in form.password.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.confirm.label }} {{ form.confirm() }}
+            {% for e in form.confirm.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+{% endblock %}

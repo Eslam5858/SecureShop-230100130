@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-card">
+    <h1>Send a new confirmation link</h1>
+    <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        <p>{{ form.email.label }} {{ form.email() }}
+            {% for e in form.email.errors %}<small>{{ e }}</small>{% endfor %}</p>
+        <p>{{ form.submit() }}</p>
+    </form>
+</div>
+{% endblock %}

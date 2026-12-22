@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "secureshop-fixed",
+      "runtimeExecutable": "C:\\Users\\A I\\Downloads\\SecureShop-all-fixed\\SecureShop\\venv\\Scripts\\python.exe",
+      "runtimeArgs": ["run.py"],
+      "port": 5000
+    }
+  ]
+}

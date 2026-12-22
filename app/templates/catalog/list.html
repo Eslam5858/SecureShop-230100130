@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pimg %}
+{% block content %}
+<h1>Products</h1>
+<form class="search-bar" method="get" action="{{ url_for('catalog.product_list') }}">
+    <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Search products...">
+    <button type="submit">Search</button>
+</form>
+
+{% if q %}<p class="muted">Results for: {{ q }}</p>{% endif %}
+
+<div class="grid">
+    {% for p in products %}
+    <div class="product-card">
+        <a class="thumb ph-{{ p.id % 5 }}" href="{{ url_for('catalog.product_detail', product_id=p.id) }}">{{ pimg(p)
+            }}</a>
+        <div class="info">
+            <h3><a href="{{ url_for('catalog.product_detail', product_id=p.id) }}">{{ p.name }}</a></h3>
+            <p class="price">{{ "%.2f"|format(p.price / 100) }} EGP</p>
+            {% if p.stock > 0 %}
+            <form method="post" action="{{ url_for('cart.add', product_id=p.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="qty" value="1">
+                <button type="submit" class="block">Add to cart</button>
+            </form>
+            {% else %}
+            <p class="stock-out">Out of stock</p>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <p>No products found.</p>
+    {% endfor %}
+</div>
+
+<p>
+    {% if pagination.has_prev %}
+    <a href="{{ url_for('catalog.product_list', q=q, page=pagination.prev_num) }}">Previous</a>
+    {% endif %}
+    {% if pagination.has_next %}
+    <a href="{{ url_for('catalog.product_list', q=q, page=pagination.next_num) }}">Next</a>
+    {% endif %}
+</p>
+{% endblock %}
